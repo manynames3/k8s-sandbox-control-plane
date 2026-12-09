@@ -10,7 +10,7 @@ kubectl -n $NS port-forward svc/ksc-api "$PORT:8080" >/dev/null 2>&1 &
 PF=$!
 trap 'kill $PF 2>/dev/null' EXIT
 for _ in $(seq 40); do curl -sf "$API/readyz" >/dev/null && break; sleep 0.25; done
-KEY=$(kubectl -n $NS exec deploy/ksc-api -- python -m api.keys create "demo-$(date +%s)")
+KEY=$(kubectl -n $NS exec deploy/ksc-api -c api -- python -m api.keys create "demo-$(date +%s)")
 
 say()  { printf '\n\033[1;36m# %s\033[0m\n' "$*"; }
 cmd()  { printf '\033[1;32m$\033[0m %s\n' "$*"; sleep 0.6; }
@@ -28,7 +28,7 @@ submit() {
     sleep 0.5
   done
   jq -r '"  status: \(.status)   exit_code: \(.exit_code)   reason: \(.termination_reason // "-")   node: \(.node)"' <<<"$run"
-  jq -r '.stdout' <<<"$run" | sed 's/^/  | /'
+  jq -r '.stdout | rtrimstr("\n") | select(. != "")' <<<"$run" | sed 's/^/  | /'
 }
 
 say "1. A normal run: POST /v1/runs creates one hardened Kubernetes Job"
@@ -44,14 +44,14 @@ def tcp(host, port):
     try: s.connect((host, port)); return "REACHED"
     except Exception as e: return "blocked (" + type(e).__name__ + ")"
     finally: s.close()
-print("internet 1.1.1.1:443        ->", tcp("1.1.1.1", 443))
+print("internet 1.1.1.1:443           ->", tcp("1.1.1.1", 443))
 print("cloud metadata 169.254.169.254 ->", tcp("169.254.169.254", 80))
 tok = "/var/run/secrets/kubernetes.io/serviceaccount/token"
-print("service account token      ->", "FOUND" if os.path.exists(tok) else "not mounted")
-try: open("/etc/passwd", "a").write("x"); print("write /etc/passwd           -> WRITTEN")
-except OSError as e: print("write /etc/passwd           -> blocked (" + e.strerror + ")")
-try: os.setuid(0); print("setuid(0)                   -> ROOT")
-except OSError as e: print("setuid(0)                   -> blocked (" + e.strerror + ")")' 30
+print("service account token          ->", "FOUND" if os.path.exists(tok) else "not mounted")
+try: open("/etc/passwd", "a").write("x"); print("write /etc/passwd              -> WRITTEN")
+except OSError as e: print("write /etc/passwd              -> blocked (" + e.strerror + ")")
+try: os.setuid(0); print("setuid(0)                      -> ROOT")
+except OSError as e: print("setuid(0)                      -> blocked (" + e.strerror + ")")' 30
 
 say "3. A runaway loop is killed at its deadline"
 cmd "curl -XPOST /v1/runs -d '{\"code\":\"while True: pass\",\"timeout_seconds\":5}'"

@@ -131,7 +131,7 @@ jobs:
       - name: Demo (one run end to end, one blocked escape, cleanup), recorded for the README
         run: |
           pip install --quiet "asciinema==2.4.0"
-          asciinema rec --overwrite -q --cols 104 --rows 42 -c "bash scripts/demo.sh" demo.cast
+          asciinema rec --overwrite -q --cols 100 --rows 30 -c "bash scripts/demo.sh" demo.cast
           # the recording is only kept if the demo really showed what the README claims
           for want in "status: succeeded" "-> blocked" "not mounted" "status: timed_out" "No resources found"; do
             grep -q -- "$want" demo.cast || { echo "demo output is missing: $want"; cat demo.cast | tail -40; exit 1; }

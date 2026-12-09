@@ -171,3 +171,13 @@ found, no AccessDenied), which is the first evidence the check calls and the rol
 - `images.yml` now builds on every push to `main` (the session pulls `sha-<commit>`; a docs-only commit used to leave no images for HEAD).
 - GHCR packages were already anonymously pullable (inherited from the public repo), checked for the HEAD sha tag.
 - `make aws-plan` against the real state bucket: 48 to add, 0 to change, 0 to destroy; no NAT, load balancer, KMS, EIP, log group, RDS or Auto Mode in it. Nothing applied.
+
+## Five-minute evaluation pass (2026-12-09)
+Worked from a cloud clone (the Mac was offline); nothing touched the Mac's internal disk.
+- **README** rewritten as a landing page: pitch, CI-recorded demo GIF, three-command quickstart (`make up`, `make demo`, `make attack`), attack-to-control table, threat model with what is not defended.
+- **`make demo`** (`scripts/demo.sh`): a run, a blocked escape, a deadline kill, cleanup. CI records it with asciinema, fails if the output lacks the expected lines or shows a successful escape, and renders `docs/demo.gif` with agg.
+- **Checkov** now also scans the rendered Helm chart and the exact sandbox Job (`scripts/render_sandbox_job.py`): 0 failures. Chart fixes: migration init-container resources, CPU limits, probes for the dispatcher and Postgres, no token on Postgres. The other findings are skipped with inline justifications.
+- **The cleanup proof** also asserts no Secrets are left.
+- **`make up`** skips the external-drive doctor check when `$CX` is unset, so a reviewer can run it.
+- Verified: CI run 48239906181 green on all four jobs (cluster tests, static checks, unit, web).
+- `STATE.md` added.
