@@ -5,6 +5,10 @@ metadata:
   name: ksc-api
   namespace: {{ .Values.systemNamespace }}
   labels: {{- include "ksc.labels" . | nindent 4 }}
+  annotations:
+    checkov.io/skip1: CKV_K8S_15=kind loads locally built images; Always would force a registry pull that cannot succeed. EKS values pin immutable sha tags.
+    checkov.io/skip2: CKV_K8S_43=dev images are built and loaded per cluster; EKS values use immutable sha-<commit> tags from GHCR.
+    checkov.io/skip3: CKV_K8S_35=DATABASE_URL is read from the environment by SQLAlchemy; the Secret is namespaced and the namespace has default-deny ingress. Accepted for a single-tenant control plane.
 spec:
   replicas: 1
   selector:
@@ -30,6 +34,9 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
       containers:
         - name: api
           image: {{ .Values.image.api }}
@@ -45,7 +52,7 @@ spec:
           securityContext: *sc
           resources:
             requests: {cpu: 100m, memory: 128Mi}
-            limits: {memory: 256Mi}
+            limits: {cpu: "1", memory: 256Mi}
 ---
 apiVersion: v1
 kind: Service

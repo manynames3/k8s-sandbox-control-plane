@@ -95,10 +95,17 @@ jobs:
         run: |
           tflint --init
           for d in infra/bootstrap infra/eks; do tflint --chdir=$d --config="$GITHUB_WORKSPACE/.tflint.hcl"; done
-      - name: Checkov (skips are justified inline in the Terraform)
+      - uses: astral-sh/setup-uv@v5
+      - name: Checkov (Terraform, the Helm chart, and the sandbox Job the dispatcher creates)
         run: |
           pip install --quiet "checkov==3.4.5"
           checkov -d infra --framework terraform --compact --quiet
+          mkdir -p rendered
+          helm template ksc charts/ksc -n ksc-system -f charts/ksc/values-kind.yaml > rendered/chart.yaml
+          PYTHONPATH=. uv run python scripts/render_sandbox_job.py > rendered/sandbox-job.yaml
+          # CKV_K8S_15/43 (pull Always, digest): kind runs locally built ksc/*:dev images that cannot be pulled;
+          # EKS values use immutable sha-<commit> tags. Every other skip is an inline checkov.io annotation.
+          checkov -d rendered --framework kubernetes --compact --quiet --skip-check CKV_K8S_15,CKV_K8S_43
 
   cluster-tests:
     runs-on: ubuntu-24.04
@@ -121,6 +128,27 @@ jobs:
           done
       - name: Cluster guarantees
         run: make verify-cluster
+      - name: Demo (one run end to end, one blocked escape, cleanup), recorded for the README
+        run: |
+          pip install --quiet "asciinema==2.4.0"
+          asciinema rec --overwrite -q --cols 104 --rows 42 -c "bash scripts/demo.sh" demo.cast
+          # the recording is only kept if the demo really showed what the README claims
+          for want in "status: succeeded" "-> blocked" "not mounted" "status: timed_out" "No resources found"; do
+            grep -q -- "$want" demo.cast || { echo "demo output is missing: $want"; cat demo.cast | tail -40; exit 1; }
+          done
+          ! grep -q -E "REACHED|FOUND|WRITTEN|-> ROOT" demo.cast
+      - name: Render the demo GIF
+        continue-on-error: true
+        run: |
+          curl -sfLo agg https://github.com/asciinema/agg/releases/download/v1.5.0/agg-x86_64-unknown-linux-gnu
+          chmod +x agg && ./agg --theme monokai --font-size 15 --idle-time-limit 1.5 --last-frame-duration 6 demo.cast demo.gif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo
+          path: |
+            demo.cast
+            demo.gif
+          if-no-files-found: warn
       - name: e2e
         run: set -o pipefail; make e2e 2>&1 | tee e2e.log
       - name: Attack suite

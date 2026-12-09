@@ -27,6 +27,11 @@ kind: StatefulSet
 metadata:
   name: ksc-postgres
   namespace: {{ .Values.systemNamespace }}
+  annotations:
+    checkov.io/skip1: CKV_K8S_15=pulled once into the kind cluster; this in-cluster database is local-only (cloud sessions use Neon).
+    checkov.io/skip2: CKV_K8S_43=local-only database pinned by tag; cloud sessions use Neon, not this StatefulSet.
+    checkov.io/skip3: CKV_K8S_35=POSTGRES_PASSWORD is how the official image takes its bootstrap password.
+    checkov.io/skip4: CKV_K8S_40=UID 70 is the postgres user baked into the alpine image and owns its data directory.
 spec:
   serviceName: ksc-postgres
   replicas: 1
@@ -36,6 +41,7 @@ spec:
     metadata:
       labels: {app: ksc-postgres}
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 70            # postgres user in the alpine image
@@ -59,9 +65,13 @@ spec:
           readinessProbe:
             exec: {command: ["pg_isready", "-U", "ksc", "-d", "ksc"]}
             periodSeconds: 3
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "ksc", "-d", "ksc"]}
+            initialDelaySeconds: 20
+            periodSeconds: 15
           resources:
             requests: {cpu: 100m, memory: 128Mi}
-            limits: {memory: 384Mi}
+            limits: {cpu: "1", memory: 384Mi}
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
             - {name: run, mountPath: /var/run/postgresql}

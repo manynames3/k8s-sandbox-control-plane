@@ -1,4 +1,4 @@
-.PHONY: doctor disk clean nuke up down test e2e attack chaos lint verify-cluster monitoring bench snapshot aws-plan
+.PHONY: doctor disk clean nuke up down demo test e2e attack chaos lint verify-cluster monitoring bench snapshot aws-plan
 WORKERS ?= 2
 CLUSTER ?= ksc
 IMAGE_API ?= ksc/api:dev
@@ -10,7 +10,8 @@ PROM_STACK_VERSION ?= 93.3.0
 MONITORING ?= $(shell kubectl get ns monitoring >/dev/null 2>&1 && echo true || echo false)
 
 up:
-	@[ -n "$$CI" ] || bash scripts/doctor.sh >/dev/null || { echo "make doctor failed"; exit 1; }
+	@# doctor checks the owner's external-drive setup; skipped in CI and on machines without it ($$CX unset)
+	@[ -n "$$CI" ] || [ -z "$$CX" ] || bash scripts/doctor.sh >/dev/null || { echo "make doctor failed"; exit 1; }
 	WORKERS=$(WORKERS) CLUSTER_NAME=$(CLUSTER) deploy/kind/up.sh
 	docker build -q -f Dockerfile.api -t $(IMAGE_API) .
 	docker build -q -f runner/Dockerfile.python -t $(IMAGE_RUNNER_PY) .
@@ -34,6 +35,9 @@ monitoring:
 	  -n monitoring --create-namespace -f deploy/monitoring/values.yaml --wait --timeout 10m
 	$(MAKE) up
 	@echo "Grafana: kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80  (admin / admin)"
+
+demo:
+	bash scripts/demo.sh
 
 down:
 	-kind delete cluster --name $(CLUSTER)

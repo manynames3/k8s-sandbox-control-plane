@@ -67,12 +67,14 @@ def wait_terminal(client: httpx.Client, run_id: str, timeout: float = 90) -> dic
 
 
 def assert_cleaned_up(run_id: str, timeout: float = 30) -> None:
-    """Cleanup proof: Job, Pod and ConfigMap for the run are gone within a bounded wait."""
+    """Cleanup proof: Job, Pod, ConfigMap and Secret for the run are gone within a bounded wait, and the
+    sandbox namespace holds no Secrets at all (runs never get one, so any Secret there is a leak)."""
     deadline = time.time() + timeout
     sel = f"ksc.dev/run-id={run_id}"
     while time.time() < deadline:
         left = [kubectl("-n", NS_SBX, "get", kind, "-l", sel, "-o", "name", check=False)
-                for kind in ("jobs", "pods", "configmaps")]
+                for kind in ("jobs", "pods", "configmaps", "secrets")]
+        left.append(kubectl("-n", NS_SBX, "get", "secrets", "-o", "name", check=False))
         if not any(left):
             return
         time.sleep(0.5)

@@ -5,6 +5,11 @@ metadata:
   name: ksc-dispatcher
   namespace: {{ .Values.systemNamespace }}
   labels: {{- include "ksc.labels" . | nindent 4 }}
+  annotations:
+    checkov.io/skip1: CKV_K8S_15=kind loads locally built images; Always would force a registry pull that cannot succeed. EKS values pin immutable sha tags.
+    checkov.io/skip2: CKV_K8S_43=dev images are built and loaded per cluster; EKS values use immutable sha-<commit> tags from GHCR.
+    checkov.io/skip3: CKV_K8S_35=DATABASE_URL is read from the environment by SQLAlchemy; the Secret is namespaced and the namespace has default-deny ingress.
+    checkov.io/skip4: CKV_K8S_38=the dispatcher is the one component that must call the Kubernetes API; its Role is namespaced to sandboxes and has no secrets access.
 spec:
   {{- if not .Values.keda.enabled }}
   replicas: {{ .Values.dispatcher.replicas }}
@@ -28,6 +33,9 @@ spec:
           command: ["python", "-m", "dispatcher.main"]
           envFrom: [{secretRef: {name: {{ $secret }}}}]
           ports: [{containerPort: 9100, name: metrics}]
+          # shortcut: proves the process is serving, not that its loop is progressing; add a tick heartbeat if hangs are seen.
+          readinessProbe: {tcpSocket: {port: metrics}, periodSeconds: 10}
+          livenessProbe: {tcpSocket: {port: metrics}, initialDelaySeconds: 10, periodSeconds: 20}
           env:
             - {name: SANDBOX_NAMESPACE, value: {{ .Values.sandboxNamespace | quote }}}
             - {name: CONCURRENCY_CAP, value: {{ .Values.concurrencyCap | quote }}}
@@ -45,7 +53,7 @@ spec:
             capabilities: {drop: [ALL]}
           resources:
             requests: {cpu: 50m, memory: 96Mi}
-            limits: {memory: 256Mi}
+            limits: {cpu: 500m, memory: 256Mi}
 ---
 apiVersion: v1
 kind: Service
