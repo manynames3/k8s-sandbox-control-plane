@@ -179,5 +179,5 @@ Worked from a cloud clone (the Mac was offline); nothing touched the Mac's inter
 - **Checkov** now also scans the rendered Helm chart and the exact sandbox Job (`scripts/render_sandbox_job.py`): 0 failures. Chart fixes: migration init-container resources, CPU limits, probes for the dispatcher and Postgres, no token on Postgres. The other findings are skipped with inline justifications.
 - **The cleanup proof** also asserts no Secrets are left.
 - **`make up`** skips the external-drive doctor check when `$CX` is unset, so a reviewer can run it.
-- Verified: CI run 48239906181 green on all four jobs (cluster tests, static checks, unit, web).
+- Verified: CI runs 48239906181 and 48373344660 green on all four jobs (cluster tests, static checks, unit, web); `docs/demo.gif` and `docs/demo.cast` are the recording from run 48373344660.
 - `STATE.md` added.
